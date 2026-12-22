@@ -3,9 +3,8 @@
  * Edit `storeUrl` below once you deploy the `9ahwaji-store` repository.
  */
 window.PORTFOLIO_CONFIG = {
-  // Paste your deployed 9ahwaji Store URL here (e.g. "https://9ahwaji-store.onrender.com")
-  // Leave empty ("") to fall back cleanly to WhatsApp Store checkout until deployed.
-  storeUrl: "",
+  // Live 9ahwaji Store URL (GitHub Pages)
+  storeUrl: "https://9ahwaji-shop.github.io/9ahwaji-Shop/",
 
   // Set to true once `storeUrl` is live to auto-sync prices, product count & featured drops from `${storeUrl}/api/store`
   enableLiveStoreSync: false,
