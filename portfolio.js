@@ -133,7 +133,7 @@
 
   function getStoreTargetHref() {
     const base = getStoreBaseUrl();
-    if (base) return base;
+    if (base) return `${base}/`;
     const waRaw = String(CFG.whatsappNumberRaw || "21627844449").replace(/[^0-9]/g, "");
     return `https://wa.me/${waRaw}?text=${encodeURIComponent("Hello 9ahwaji Store! I'd like to place an order.")}`;
   }
