@@ -1,20 +1,22 @@
 /**
  * 9AHWAJI X — Standalone Portfolio Configuration
- * Edit `storeUrl` below once you deploy the `9ahwaji-store` repository.
+ * Auto-syncs live prices, socials, WhatsApp, product count & featured drops from 9ahwaji Store.
  */
 window.PORTFOLIO_CONFIG = {
   // Live 9ahwaji Store URL (GitHub Pages)
   storeUrl: "https://9ahwaji-shop.github.io/9ahwaji-Shop/",
+  githubOwner: "9ahwaji-shop",
+  githubStoreRepo: "9ahwaji-Shop",
 
-  // Set to true once `storeUrl` is live to auto-sync prices, product count & featured drops from `${storeUrl}/api/store`
-  enableLiveStoreSync: false,
+  // Live sync enabled: every update published in Staff App updates Portfolio automatically too
+  enableLiveStoreSync: true,
 
   creatorName: "9AHWAJI X",
   fullName: "MOHAMED KSIKSI",
   whatsappNumberRaw: "21627844449",
   whatsappDisplay: "+216 27 844 449",
   currency: "DT",
-  statsProducts: "49+",
+  statsProducts: "53+",
   minPrice: 4,
 
   socials: {
@@ -26,9 +28,9 @@ window.PORTFOLIO_CONFIG = {
   },
 
   featuredDrops: [
-    { title: "Conjunto Completo NARUTO", badge: "HOT COLLAB", price: 79, image: "./assets/IMG-20261220-WA0021.jpg" },
-    { title: "Top Criminal Azul", badge: "MYTHIC OG", price: 65, image: "./assets/IMG-20261220-WA0018.jpg" },
-    { title: "AK Dragão Flamejante", badge: "DANO ++", price: 34, image: "./assets/IMG-20261220-WA0000.jpg" },
+    { title: "Conjunto Completo NARUTO", badge: "HOT COLLAB", price: 79, image: "./assets/megaluck-naruto.jpg" },
+    { title: "Top Criminal Azul", badge: "MYTHIC OG", price: 65, image: "./assets/top-criminal-azul.jpg" },
+    { title: "AK Dragão Flamejante", badge: "DANO ++", price: 34, image: "./assets/ak-dragao-flamejante.jpg" },
     { title: "Quality CC • Topaz • Mobilador", badge: "MONTAGE", price: 10, image: "./assets/montage-quality-cc.jpg" }
   ]
 };

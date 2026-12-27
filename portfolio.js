@@ -117,11 +117,32 @@
   const DEFAULT_DROPS = Array.isArray(CFG.featuredDrops) && CFG.featuredDrops.length
     ? CFG.featuredDrops
     : [
-        { title: "Conjunto Completo NARUTO", badge: "HOT COLLAB", price: 79, image: "./assets/IMG-20261220-WA0021.jpg" },
-        { title: "Top Criminal Azul", badge: "MYTHIC OG", price: 65, image: "./assets/IMG-20261220-WA0018.jpg" },
-        { title: "AK Dragão Flamejante", badge: "DANO ++", price: 34, image: "./assets/IMG-20261220-WA0000.jpg" },
+        { title: "Conjunto Completo NARUTO", badge: "HOT COLLAB", price: 79, image: "./assets/megaluck-naruto.jpg" },
+        { title: "Top Criminal Azul", badge: "MYTHIC OG", price: 65, image: "./assets/top-criminal-azul.jpg" },
+        { title: "AK Dragão Flamejante", badge: "DANO ++", price: 34, image: "./assets/ak-dragao-flamejante.jpg" },
         { title: "Quality CC • Topaz • Mobilador", badge: "MONTAGE", price: 10, image: "./assets/montage-quality-cc.jpg" }
       ];
+
+  const GH_OWNER = CFG.githubOwner || "9ahwaji-shop";
+  const GH_STORE_REPO = CFG.githubStoreRepo || "9ahwaji-Shop";
+  const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
+  let lastGhApiProbe = 0;
+
+  function pickNewerStore(a, b) {
+    if (!a) return b;
+    if (!b) return a;
+    const ta = a.updatedAt ? Date.parse(a.updatedAt) || 0 : 0;
+    const tb = b.updatedAt ? Date.parse(b.updatedAt) || 0 : 0;
+    return tb > ta ? b : a;
+  }
+
+  function toRawGitHubAssetUrl(src) {
+    const val = String(src || "").trim();
+    if (!val || /^data:/i.test(val)) return "";
+    const match = val.match(/\/assets\/([^?#]+)/i);
+    if (!match) return "";
+    return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_STORE_REPO}/main/assets/${match[1]}`;
+  }
 
   let currentLang = localStorage.getItem(STORAGE_LANG_KEY) || "en";
   if (!I18N[currentLang]) currentLang = "en";
@@ -348,10 +369,10 @@
         const p = byId.get(s.productId);
         if (!p) return null;
         return {
-          title: s.title || p.name,
-          badge: s.badge || p.rarity || "HOT",
+          title: p.name || s.title,
+          badge: p.rarity || s.badge || "HOT",
           price: p.price,
-          image: s.image || p.image
+          image: p.image || s.image
         };
       })
       .filter(Boolean);
@@ -363,18 +384,101 @@
     const base = getStoreBaseUrl();
     if (!CFG.enableLiveStoreSync || !base) return;
     try {
-      const res = await fetch(`${base}/api/store`, { cache: "no-store" });
-      if (!res.ok) return;
-      liveStoreCache = await res.json();
-      applyLiveStore(liveStoreCache);
+      let best = null;
+      // Same-origin local override (works immediately on github.io when Staff App saves locally)
+      try {
+        const localRaw = localStorage.getItem(GH_STORE_OVERRIDE_KEY);
+        if (localRaw) best = JSON.parse(localRaw);
+      } catch {
+        // Ignore malformed localStorage
+      }
+
+      const fetches = [
+        fetch(`https://raw.githubusercontent.com/${GH_OWNER}/${GH_STORE_REPO}/main/data/store-data.json?t=${Date.now()}`, {
+          cache: "no-store"
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`${base}/data/store-data.json?t=${Date.now()}`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      ];
+
+      if (Date.now() - lastGhApiProbe > 25000) {
+        lastGhApiProbe = Date.now();
+        fetches.push(
+          fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_STORE_REPO}/contents/data/store-data.json?ref=main`, {
+            headers: { Accept: "application/vnd.github.raw+json" },
+            cache: "no-store"
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null)
+        );
+      }
+
+      const results = await Promise.all(fetches);
+      results.forEach((c) => {
+        if (c && typeof c === "object") best = pickNewerStore(best, c);
+      });
+
+      if (best) {
+        liveStoreCache = best;
+        applyLiveStore(liveStoreCache);
+      }
     } catch {
       // Keep static config fallback gracefully
     }
   }
 
+  // Fallback to GitHub raw for newly uploaded product images in featured drops
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!img || img.tagName !== "IMG" || img.dataset.ghFallbackTried) return;
+      const ghRaw = toRawGitHubAssetUrl(img.getAttribute("src") || "");
+      if (ghRaw && img.src !== ghRaw) {
+        img.dataset.ghFallbackTried = "1";
+        img.src = ghRaw;
+      }
+    },
+    true
+  );
+
   document.querySelectorAll(".lang-chip").forEach((btn) => {
     btn.addEventListener("click", () => applyLanguage(btn.dataset.lang));
   });
+
+  // Auto-sync when returning to Portfolio tab or receiving live Staff updates on same origin
+  let lastRefresh = Date.now();
+  const refreshPortfolio = () => {
+    if (document.visibilityState === "hidden" || Date.now() - lastRefresh < 2000) return;
+    lastRefresh = Date.now();
+    syncLiveConfig();
+  };
+  document.addEventListener("visibilitychange", refreshPortfolio);
+  window.addEventListener("focus", refreshPortfolio);
+  window.addEventListener("storage", (e) => {
+    if (e.key === GH_STORE_OVERRIDE_KEY) syncLiveConfig();
+  });
+
+  if (typeof BroadcastChannel !== "undefined") {
+    try {
+      const ch = new BroadcastChannel("9ahwaji_live_sync");
+      ch.addEventListener("message", (e) => {
+        if (e.data && (e.data.type === "store_updated" || e.data.type === "store_reset")) {
+          if (e.data.payload) {
+            liveStoreCache = e.data.payload;
+            applyLiveStore(liveStoreCache);
+          } else {
+            syncLiveConfig();
+          }
+        }
+      });
+    } catch {
+      // Ignore
+    }
+  }
 
   applyLanguage(currentLang);
   syncLiveConfig();
