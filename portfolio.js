@@ -271,7 +271,7 @@
 
     grid.innerHTML = `
       <a href="${escapeHtml(storeHref)}"${targetAttrs} class="drop-feature">
-        <img src="${escapeHtml(assetUrl(first.image, remoteBase))}" alt="${escapeHtml(first.title)}" />
+        <img src="${escapeHtml(assetUrl(first.image, remoteBase))}" alt="${escapeHtml(first.title)}" loading="lazy" decoding="async" />
         <div class="drop-feature-shade"></div>
         <div class="drop-feature-body">
           <span class="drop-tag">${escapeHtml(first.badge || "FEATURED")}</span>
@@ -287,7 +287,7 @@
           .map(
             (d) => `
           <a href="${escapeHtml(storeHref)}"${targetAttrs} class="drop-mini">
-            <img src="${escapeHtml(assetUrl(d.image, remoteBase))}" alt="${escapeHtml(d.title)}" loading="lazy" />
+            <img src="${escapeHtml(assetUrl(d.image, remoteBase))}" alt="${escapeHtml(d.title)}" loading="lazy" decoding="async" />
             <div class="drop-mini-info">
               <small>${escapeHtml(d.badge || "HOT")}</small>
               <h3>${escapeHtml(d.title)}</h3>
