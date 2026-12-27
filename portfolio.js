@@ -126,7 +126,18 @@
   const GH_OWNER = CFG.githubOwner || "9ahwaji-shop";
   const GH_STORE_REPO = CFG.githubStoreRepo || "9ahwaji-Shop";
   const GH_STORE_OVERRIDE_KEY = "9ahwaji_gh_store_override_v1";
+  const IS_CLOUD_LIVE = Boolean(window.FirebaseLive);
+  const CLOUD_IMG_PLACEHOLDER =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Crect fill='%2311131A' width='64' height='64'/%3E%3C/svg%3E";
   let lastGhApiProbe = 0;
+
+  function isCloudImg(src) {
+    return Boolean(window.FirebaseLive && window.FirebaseLive.isFsImageRef(src));
+  }
+
+  function fsImgAttr(src) {
+    return isCloudImg(src) ? ` data-fs-img="${escapeHtml(String(src))}"` : "";
+  }
 
   function pickNewerStore(a, b) {
     if (!a) return b;
@@ -138,7 +149,7 @@
 
   function toRawGitHubAssetUrl(src) {
     const val = String(src || "").trim();
-    if (!val || /^data:/i.test(val)) return "";
+    if (!val || isCloudImg(val) || /^data:/i.test(val)) return "";
     const match = val.match(/\/assets\/([^?#]+)/i);
     if (!match) return "";
     return `https://raw.githubusercontent.com/${GH_OWNER}/${GH_STORE_REPO}/main/assets/${match[1]}`;
@@ -161,6 +172,7 @@
 
   function assetUrl(src, remoteBase = "") {
     if (!src) return "./assets/logo.jpg";
+    if (isCloudImg(src)) return window.FirebaseLive.getCachedImage(src) || CLOUD_IMG_PLACEHOLDER;
     if (/^(https?:|data:)/i.test(src)) return src;
     if (src.startsWith("./")) return src;
     if (src.startsWith("/")) {
@@ -271,7 +283,7 @@
 
     grid.innerHTML = `
       <a href="${escapeHtml(storeHref)}"${targetAttrs} class="drop-feature">
-        <img src="${escapeHtml(assetUrl(first.image, remoteBase))}" alt="${escapeHtml(first.title)}" loading="lazy" decoding="async" />
+        <img src="${escapeHtml(assetUrl(first.image, remoteBase))}"${fsImgAttr(first.image)} alt="${escapeHtml(first.title)}" loading="lazy" decoding="async" />
         <div class="drop-feature-shade"></div>
         <div class="drop-feature-body">
           <span class="drop-tag">${escapeHtml(first.badge || "FEATURED")}</span>
@@ -287,7 +299,7 @@
           .map(
             (d) => `
           <a href="${escapeHtml(storeHref)}"${targetAttrs} class="drop-mini">
-            <img src="${escapeHtml(assetUrl(d.image, remoteBase))}" alt="${escapeHtml(d.title)}" loading="lazy" decoding="async" />
+            <img src="${escapeHtml(assetUrl(d.image, remoteBase))}"${fsImgAttr(d.image)} alt="${escapeHtml(d.title)}" loading="lazy" decoding="async" />
             <div class="drop-mini-info">
               <small>${escapeHtml(d.badge || "HOT")}</small>
               <h3>${escapeHtml(d.title)}</h3>
@@ -299,6 +311,7 @@
           .join("")}
       </div>
     `;
+    if (window.FirebaseLive) window.FirebaseLive.hydrateImages(grid);
   }
 
   function applyLiveStore(store) {
@@ -384,6 +397,19 @@
     const base = getStoreBaseUrl();
     if (!CFG.enableLiveStoreSync || !base) return;
     try {
+      if (IS_CLOUD_LIVE) {
+        try {
+          const cloudCatalog = await window.FirebaseLive.getCatalog();
+          if (cloudCatalog && typeof cloudCatalog === "object") {
+            liveStoreCache = cloudCatalog;
+            applyLiveStore(liveStoreCache);
+            return;
+          }
+        } catch {
+          // Fall back cleanly if Firestore is temporarily unreachable
+        }
+      }
+
       let best = null;
       // Same-origin local override (works immediately on github.io when Staff App saves locally)
       try {
